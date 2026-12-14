@@ -6,28 +6,13 @@ from pathlib import Path
 
 import streamlit as st
 
-from frontend.api import config_manager, data_manager, video_processor, video_validator
-from frontend.api import media
+from frontend.api import config_manager, data_manager, media, video_processor
+from frontend.uploads import handle_upload
 from frontend import components, layout
 
 
-def _handle_upload(uploaded_file) -> None:
-    if uploaded_file is None:
-        return
-    token = f"cctv_{uploaded_file.name}_{uploaded_file.size}"
-    if st.session_state.get("last_cctv_upload_token") == token:
-        return
-    st.session_state["last_cctv_upload_token"] = token
-    res = video_validator.ingest_uploaded_video(uploaded_file.name, uploaded_file.getvalue())
-    st.session_state["last_cctv_upload_status"] = res
-    if res["ok"]:
-        st.session_state["selected_video_id"] = res["video"]["video_id"]
-        st.toast(res["message"])
-        st.rerun()
-
-
 def render() -> None:
-    """Render the reconstructed CCTV Monitoring workspace."""
+    """Render the CCTV Monitoring workspace."""
     layout.render_page_header(
         title="CCTV Monitoring",
         subtitle="Upload surveillance footage, validate streams, run OpenCV motion analysis, and export outputs.",
@@ -48,10 +33,7 @@ def render() -> None:
                 key="cctv_video_uploader",
             )
             st.caption("Supported: `MP4`, `AVI`, `MOV`, `MKV`  •  Limit: `500 MB`")
-            if uploaded is not None:
-                _handle_upload(uploaded)
-
-            last_status = st.session_state.get("last_cctv_upload_status")
+            last_status = handle_upload(uploaded, "monitoring")
             if isinstance(last_status, dict):
                 pill = "vp-pill-success" if last_status.get("ok") else "vp-pill-error"
                 st.markdown(
@@ -111,11 +93,12 @@ def render() -> None:
                 )
             with act2:
                 proc_path = Path(str(video.get("processed_path", "")))
-                if (clip := media(video, "processed")):
+                processed_clip = media(video, "processed")
+                if processed_clip:
                     mime = "video/webm" if proc_path.suffix.lower() == ".webm" else "video/mp4"
                     st.download_button(
                         label=f"Download ({proc_path.suffix.upper().lstrip('.')})",
-                        data=clip,
+                        data=processed_clip,
                         file_name=f"visionpulse_{Path(video['original_filename']).stem}{proc_path.suffix}",
                         mime=mime,
                         icon=":material/download:",
@@ -207,7 +190,6 @@ def render() -> None:
         )
 
     orig_path = Path(str(video.get("file_path", "")))
-    proc_path = Path(str(video.get("processed_path", "")))
     autoplay = bool(settings.get("autoplay_preview", False))
 
     def _render_original() -> None:
@@ -221,9 +203,9 @@ def render() -> None:
 
     def _render_processed() -> None:
         st.markdown('<div class="vp-section-title">Processed Stream</div>', unsafe_allow_html=True)
-        if (clip := media(video, "processed")):
+        if processed_clip:
             fmt = "video/webm" if proc_path.suffix.lower() == ".webm" else "video/mp4"
-            st.video(clip, format=fmt, start_time=seek_sec, autoplay=autoplay)
+            st.video(processed_clip, format=fmt, start_time=seek_sec, autoplay=autoplay)
             summary = data_manager.load_processing_summary_json(video_id)
             if summary:
                 st.caption(

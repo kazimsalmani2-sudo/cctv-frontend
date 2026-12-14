@@ -13,30 +13,14 @@ from frontend.api import (
     data_manager,
     notification_manager,
     video_processor,
-    video_validator,
+    media,
 )
-from frontend.api import media
+from frontend.uploads import handle_upload
 from frontend import components, navigation
 
 
-def _ingest_upload(uploaded_file, source_key: str) -> None:
-    if uploaded_file is None:
-        return
-    token = f"{source_key}_{uploaded_file.name}_{uploaded_file.size}"
-    if st.session_state.get(f"last_{source_key}_token") == token:
-        return
-    st.session_state[f"last_{source_key}_token"] = token
-    result = video_validator.ingest_uploaded_video(uploaded_file.name, uploaded_file.getvalue())
-    if result["ok"]:
-        st.session_state["selected_video_id"] = result["video"]["video_id"]
-        st.toast(result["message"])
-        st.rerun()
-    else:
-        st.error(result["message"])
-
-
 def render() -> None:
-    """Render the reconstructed Room Intelligence Overview dashboard."""
+    """Render the Room Intelligence Overview dashboard."""
     # Page Header
     h_left, h_right = st.columns([2.2, 1.45], vertical_alignment="center")
     with h_left:
@@ -58,7 +42,9 @@ def render() -> None:
                     key="ov_header_uploader",
                 )
                 if q_up is not None:
-                    _ingest_upload(q_up, "ov_hdr")
+                    result = handle_upload(q_up, "ov_hdr")
+                    if result and not result["ok"]:
+                        st.error(result["message"])
         with a2:
             if st.button("Refresh", icon=":material/refresh:", key="ov_refresh_btn", use_container_width=True):
                 st.rerun()
@@ -151,7 +137,9 @@ def render() -> None:
                         key="ov_empty_uploader",
                     )
                     if empty_up is not None:
-                        _ingest_upload(empty_up, "ov_empty")
+                        result = handle_upload(empty_up, "ov_empty")
+                        if result and not result["ok"]:
+                            st.error(result["message"])
                 with up_r:
                     if st.button(
                         "Upload Video",
@@ -201,7 +189,6 @@ def render() -> None:
                         st.error(res.get("message", "Processing failed"))
 
                 tab_orig, tab_proc = st.tabs(["Original Video", "Processed Video"])
-                orig_path = Path(str(video.get("file_path", "")))
                 proc_path = Path(str(video.get("processed_path", "")))
 
                 with tab_orig:

@@ -108,7 +108,3 @@ report_generator = SimpleNamespace(
 video_processor = SimpleNamespace(
     process_video=partial(call, "video_processor.process_video"),
 )
-
-video_validator = SimpleNamespace(
-    ingest_uploaded_video=upload,
-)
