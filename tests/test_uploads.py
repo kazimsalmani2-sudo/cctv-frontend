@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from frontend import uploads
+from frontend.features import uploads
 
 
 def test_upload_once_per_file(monkeypatch):

@@ -5,7 +5,9 @@ from __future__ import annotations
 import streamlit as st
 from frontend.intro import show_intro
 from frontend.api import check_connection
-from frontend import layout
+from frontend.ui import layout
+from frontend.features import analysis
+from requests import RequestException
 from frontend.pages import (
     activity_recognition,
     activity_timeline,
@@ -48,16 +50,24 @@ def main() -> None:
 
     try:
         check_connection()
-    except ConnectionError:
-        st.error("VisionPulse backend unavailable. Start python -m backend.api in cctv-backend.")
+    except ConnectionError as error:
+        st.error(str(error))
+        if st.button("Retry connection", type="primary"):
+            st.rerun()
         st.stop()
     layout.inject_theme_assets()
     active_page = layout.render_sidebar()
     layout.render_top_bar(active_page)
 
     renderer = PAGE_REGISTRY.get(active_page, overview.render)
+    analysis.panel()
     renderer()
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RequestException:
+        st.error("The local service could not complete this request. Check the backend and saved settings.")
+    except RuntimeError as error:
+        st.warning(str(error))

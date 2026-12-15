@@ -1,9 +1,9 @@
 [theme]
 base = "dark"
-primaryColor = "rgb(180, 255, 57)"
-backgroundColor = "#0B0D0C"
-secondaryBackgroundColor = "#171B17"
-textColor = "#F3F5F1"
+primaryColor = "#62e6ce"
+backgroundColor = "#080e19"
+secondaryBackgroundColor = "#101a29"
+textColor = "#F5F5F5"
 font = "sans serif"
 
 [client]
@@ -11,6 +11,7 @@ toolbarMode = "minimal"
 showSidebarNavigation = false
 
 [server]
+address = "127.0.0.1"
 headless = true
 maxUploadSize = 500
 enableXsrfProtection = true

@@ -6,22 +6,19 @@ import pandas as pd
 import streamlit as st
 
 from frontend.api import data_manager, report_generator
-from frontend import components, layout
+from frontend.ui import components, layout
 
 
 def render() -> None:
-    """Render the Rule-Based Reports page prepared for Phase 3 LLM integration."""
+    """Render the Rule-Based Reports page with computer vision results."""
     layout.render_page_header(
         title="AI Reports",
-        subtitle="Deterministic rule-based analytical reports with JSON and CSV export (Generative AI pending).",
+        subtitle="Deterministic rule-based analytical reports with JSON and CSV export.",
         status_label="Rule-Based Engine Active",
         status_type="gold",
     )
 
-    st.info(
-        "**Rule-Based Report Notice:** Reports below are generated deterministically from OpenCV & Pandas telemetry "
-        "(**not AI-generated**). `BaseAIProvider` is staged for Phase 3 Gemini / OpenAI integration."
-    )
+    st.caption("Rule-based summaries use local motion and YOLO results. Run AI analysis to include occupancy, objects and activity estimates.")
 
     videos_df = data_manager.list_videos()
     scope_map: dict[str, str | None] = {"All Uploaded Videos": None}
@@ -54,6 +51,12 @@ def render() -> None:
     proc = report["processing_statistics"]
     ev = report["event_summary"]
 
+    if report.get("vision_results"):
+        st.subheader("Computer vision results")
+        for clip_id, result in report["vision_results"].items():
+            st.write(f"{clip_id} · Peak occupancy {result['peak']} · Last count {result['latest']}")
+            st.caption("Tracked classes: " + (", ".join(result["classes"]) or "None"))
+
     components.render_kpi_grid(
         [
             {"label": "Report Mode", "value": "Rule-Based", "subtitle": "Not AI-generated", "icon": "shield", "highlight_gold": True},
@@ -68,8 +71,8 @@ def render() -> None:
     with obs_col:
         st.markdown('<div class="vp-section-title">Report Preview & Observations</div>', unsafe_allow_html=True)
         obs_items = "".join(
-            f'<div style="padding:8px 0;border-bottom:1px solid #222222;font-size:13.5px;color:#F5F5F5;">'
-            f'<span style="color:#D4AF37;font-weight:700;margin-right:8px;">•</span>{components.esc(obs)}</div>'
+            f'<div style="padding:8px 0;border-bottom:1px solid #1f2d40;font-size:13.5px;color:#F5F5F5;">'
+            f'<span style="color:#58e2cc;font-weight:700;margin-right:8px;">•</span>{components.esc(obs)}</div>'
             for obs in report.get("rule_based_observations", [])
         )
         st.markdown(f'<div class="vp-card">{obs_items}</div>', unsafe_allow_html=True)
@@ -80,7 +83,7 @@ def render() -> None:
         with st.container(border=True, key="vp_upload_card"):
             st.markdown(
                 '<div style="font-size:13px;font-weight:600;color:#F5F5F5;margin-bottom:4px;">Local Export Target</div>'
-                '<div style="font-size:12px;color:#A3A3A3;margin-bottom:10px;">Saved to <code>data/exports/</code> and available for immediate download.</div>',
+                '<div style="font-size:12px;color:#a4b5cd;margin-bottom:10px;">Saved to <code>data/exports/</code> and available for immediate download.</div>',
                 unsafe_allow_html=True,
             )
 
@@ -129,10 +132,3 @@ def render() -> None:
         st.dataframe(vid_table[cols_to_show], use_container_width=True, hide_index=True)
     else:
         st.info("No videos registered yet.")
-
-    with st.expander("Phase 3 AI Integration Architecture (Gemini / OpenAI Ready)"):
-        st.code(
-            "backend.report_generator.BaseAIProvider -> GeminiProvider / OpenAIProvider (Phase 3)\n"
-            f"Active Provider: {report['ai_provider_note']}",
-            language="text",
-        )

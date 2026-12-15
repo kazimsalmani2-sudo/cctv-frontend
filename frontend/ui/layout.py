@@ -7,9 +7,9 @@ from pathlib import Path
 import streamlit as st
 
 from frontend.api import config_manager, data_manager, notification_manager
-from frontend import components, navigation
+from frontend.ui import components, navigation
 
-ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+ASSETS_DIR = Path(__file__).resolve().parents[1] / "assets"
 
 
 def inject_theme_assets() -> None:
@@ -22,8 +22,13 @@ def inject_theme_assets() -> None:
     if anims_path.is_file():
         css_parts.append(anims_path.read_text(encoding="utf-8"))
 
+    css_parts.append((ASSETS_DIR / "studio.css").read_text(encoding="utf-8"))
     settings = config_manager.load_settings()
-    if settings.get("theme_accent") == "Champagne Gold":
+    if settings.get("theme_accent") == "Neon Lime":
+        css_parts.append((ASSETS_DIR / "theme.css").read_text(encoding="utf-8"))
+    elif settings.get("theme_accent") == "Obsidian Gold":
+        css_parts.append(":root { --vp-gold: #e4b94f; --vp-gold-soft: #ffe398; }")
+    elif settings.get("theme_accent") == "Champagne Gold":
         css_parts.append(":root { --vp-gold: #F2D477; --vp-gold-soft: #FFF0B8; }")
     elif settings.get("theme_accent") == "High-Contrast Amber":
         css_parts.append(":root { --vp-gold: #F59E0B; --vp-gold-soft: #FCD34D; }")
@@ -33,16 +38,8 @@ def inject_theme_assets() -> None:
             "*, *::before, *::after { animation: none !important; transition: none !important; }"
         )
 
-    theme_path = ASSETS_DIR / "theme.css"
-
-    if theme_path.is_file():
-         css_parts.append(
-        theme_path.read_text(encoding="utf-8")
-    )
-    
     st.markdown(f"<style>{''.join(css_parts)}</style>", unsafe_allow_html=True)
-    if not settings.get("reduced_motion", False):
-        st.markdown('<div class="vp-ambient-accent"></div>', unsafe_allow_html=True)
+
 
 
 def render_sidebar() -> str:
@@ -58,7 +55,7 @@ def render_sidebar() -> str:
             f'<div class="vp-brand-logo">{logo_svg}</div>'
             f'<div>'
             f'<div class="vp-brand-title">VisionPulse</div>'
-            f'<div class="vp-brand-tagline">SEE. ANALYZE. ACT.</div>'
+            f'<div class="vp-brand-tagline">VISION STUDIO</div>'
             f'</div>'
             f'</div>',
             unsafe_allow_html=True,
@@ -94,11 +91,11 @@ def render_sidebar() -> str:
             '<div class="vp-sidebar-footer">'
             '<div class="vp-sidebar-status-line">'
             '<span class="vp-status-dot"></span>'
-            '<span>OpenCV Engine Online</span>'
+            '<span>Local processing</span>'
             '</div>'
             '<div class="vp-sidebar-status-line" style="margin-top:4px;">'
             '<span class="vp-status-dot-gold"></span>'
-            '<span>Phase 3 AI Pending</span>'
+            '<span>YOLO · ByteTrack</span>'
             '</div>'
             '</div>',
             unsafe_allow_html=True,
@@ -135,7 +132,7 @@ def render_top_bar(current_page: str) -> None:
         with c_search:
             query = st.text_input(
                 "Global Search",
-                placeholder="Search pages, clips, or logs...",
+                placeholder="Search workspace…",
                 label_visibility="collapsed",
                 key="vp_global_search",
             )
@@ -145,7 +142,7 @@ def render_top_bar(current_page: str) -> None:
                 f'<div style="display:flex;align-items:center;justify-content:center;">'
                 f'<span class="vp-pill vp-pill-success">'
                 f'<span class="vp-status-dot"></span>'
-                f'Online • {videos_count} Clip{"s" if videos_count != 1 else ""}'
+                f'Local · {videos_count} Clip{"s" if videos_count != 1 else ""}'
                 f'</span>'
                 f'</div>',
                 unsafe_allow_html=True,

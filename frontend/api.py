@@ -1,19 +1,30 @@
 """Streamlit client for the local VisionPulse service."""
 import json
 import os
+import subprocess
+import sys
+import threading
+import time
 from functools import partial
+from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import quote
 
 import pandas as pd
 import requests
 
+_startup_lock = threading.Lock()
+_worker = None
+
 
 def post(operation, **options):
     port = int(os.getenv("VISIONPULSE_PORT", "8765"))
     headers = {"X-VisionPulse": "1", **options.pop("headers", {})}
-    return requests.post(f"http://127.0.0.1:{port}/{operation}", headers=headers,
-                         timeout=(5, 3600), stream=True, **options)
+    with requests.Session() as client:
+        client.trust_env = False  # Keep loopback traffic off system proxies.
+        return client.post(f"http://127.0.0.1:{port}/{operation}", headers=headers,
+                           timeout=(2, 4) if operation == "health" else (5, 3600),
+                           stream=True, allow_redirects=False, **options)
 
 
 def receive(response, callback=None):
@@ -29,7 +40,7 @@ def receive(response, callback=None):
             elif "result" in event:
                 return event["result"]
             else:
-                raise RuntimeError(f"Backend operation failed: {event['error']}")
+                raise RuntimeError(event["error"])
     raise ConnectionError("Backend closed without a result")
 
 
@@ -37,15 +48,60 @@ def call(operation, *args, progress_callback=None, **kwargs):
     return receive(post(operation, json=[args, kwargs]), progress_callback)
 
 
-def check_connection():
+def _online():
     try:
-        call("health")
-    except requests.RequestException as exc:
-        raise ConnectionError from exc
+        if call("health") is not True:
+            raise ConnectionError("Unexpected response from the local API.")
+        return True
+    except requests.exceptions.ConnectionError:
+        return False
+    except (requests.RequestException, ValueError, RuntimeError, KeyError) as exc:
+        raise ConnectionError("The local API did not return a valid health response.") from exc
+
+
+def check_connection():
+    """Reuse an existing service or launch the sibling backend once on demand."""
+    global _worker
+    if _online():
+        return
+    with _startup_lock:
+        if _online():
+            return
+        root = Path(__file__).resolve().parents[2]
+        backend = root / "cctv-backend"
+        if not (backend / "backend" / "api.py").is_file():
+            raise ConnectionError("Start python -m backend.api in your backend folder, then retry.")
+        executable = "Scripts/python.exe" if os.name == "nt" else "bin/python"
+        python = next((p for p in (backend / ".venv" / executable, root / ".venv" / executable)
+                       if p.is_file()), sys.executable)
+        if _worker is None or _worker.poll() is not None:
+            try:
+                _worker = subprocess.Popen(
+                    [str(python), "-m", "backend.api"], cwd=backend,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except OSError as exc:
+                raise ConnectionError("Could not start the local backend. Check the Python environment.") from exc
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            time.sleep(.4)
+            if _online():
+                return
+            if _worker.poll() is not None:
+                raise ConnectionError("Backend exited. Run python -m backend.api in cctv-backend to see the startup error.")
+        raise ConnectionError("Backend is still starting. Retry in a few seconds.")
 
 
 def upload(filename, payload):
     return receive(post("upload", data=payload, headers={"X-Filename": quote(filename)}))
+
+
+def local_url(identifier,kind,download=False):
+    path = call("media.ticket",identifier,kind,download)
+    port = int(os.getenv("VISIONPULSE_PORT","8765"))
+    return f"http://127.0.0.1:{port}{path}" if path else None
 
 
 def media(video, kind):

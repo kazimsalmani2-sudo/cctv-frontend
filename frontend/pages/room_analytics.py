@@ -6,12 +6,13 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from frontend.features import sessions
 from frontend.api import analytics, data_manager
-from frontend import components, layout
+from frontend.ui import components, layout
 
 
 def render() -> None:
-    """Render the Room Analytics page with real backend Plotly charts and Phase 3 placeholders."""
+    """Render the Room Analytics page with real backend Plotly charts and occupancy."""
     layout.render_page_header(
         title="Room Analytics",
         subtitle="Motion, luminance, processing history, and duration comparisons powered by Pandas telemetry.",
@@ -64,7 +65,7 @@ def render() -> None:
                 y="motion_percent",
                 color="video_id" if selected_video_id is None else None,
                 labels={"timestamp_sec": "Time (s)", "motion_percent": "Motion (%)"},
-                color_discrete_sequence=["#D4AF37", "#F2D477", "#22C55E", "#F59E0B"],
+                color_discrete_sequence=["#58e2cc", "#aba6ff", "#22C55E", "#F59E0B"],
             )
             components.apply_visionpulse_plotly_theme(fig_motion, title="Motion Over Video Time", height=290)
             st.plotly_chart(fig_motion, use_container_width=True)
@@ -93,7 +94,7 @@ def render() -> None:
                     y=brightness_df["avg_brightness"],
                     mode="lines",
                     name="Mean",
-                    line=dict(color="#D4AF37", width=2.3, shape="spline"),
+                    line=dict(color="#58e2cc", width=2.3, shape="spline"),
                     fill="tonexty",
                     fillcolor="rgba(212, 175, 55, 0.12)",
                 )
@@ -104,7 +105,7 @@ def render() -> None:
                     y=brightness_df["min_brightness"],
                     mode="lines",
                     name="Min",
-                    line=dict(color="#A3A3A3", width=1, dash="dot"),
+                    line=dict(color="#a4b5cd", width=1, dash="dot"),
                 )
             )
             fig_bright.update_layout(xaxis_title="Time (s)", yaxis_title="Luminance (0-255)")
@@ -126,7 +127,7 @@ def render() -> None:
                 values="event_count",
                 hole=0.52,
                 color="severity",
-                color_discrete_map={"Low": "#22C55E", "Moderate": "#D4AF37", "High": "#F59E0B", "Critical": "#EF4444"},
+                color_discrete_map={"Low": "#22C55E", "Moderate": "#58e2cc", "High": "#F59E0B", "Critical": "#EF4444"},
             )
             components.apply_visionpulse_plotly_theme(fig_dist, title="Motion Event Distribution", height=290)
             st.plotly_chart(fig_dist, use_container_width=True)
@@ -166,7 +167,7 @@ def render() -> None:
                 x="original_filename",
                 y="duration_sec",
                 color="avg_motion_percent",
-                color_continuous_scale=["#292929", "#D4AF37", "#F2D477"],
+                color_continuous_scale=["#263549", "#58e2cc", "#aba6ff"],
                 labels={"original_filename": "Clip", "duration_sec": "Duration (s)", "avg_motion_percent": "Avg Motion %"},
             )
             components.apply_visionpulse_plotly_theme(fig_dur, title="Video Duration Comparison", height=290)
@@ -187,7 +188,7 @@ def render() -> None:
                 size="frames_total",
                 color="status",
                 hover_data=["filename", "output_codec", "avg_motion_percent"],
-                color_discrete_map={"Completed": "#D4AF37", "Failed": "#EF4444"},
+                color_discrete_map={"Completed": "#58e2cc", "Failed": "#EF4444"},
                 labels={"frames_sampled": "Sampled Frames", "processing_duration_sec": "Duration (s)"},
             )
             components.apply_visionpulse_plotly_theme(fig_hist, title="Processing History Performance", height=290)
@@ -216,20 +217,12 @@ def render() -> None:
             )
 
     st.markdown('<div style="height: 12px;"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="vp-section-title">Future Room Intelligence (Phase 3 Pending)</div>', unsafe_allow_html=True)
-    future_items = [
-        ("Occupancy Over Time", "Time-series people counts via YOLO + ByteTrack."),
-        ("Entry vs Exit Flow", "Doorway crossing telemetry."),
-        ("Hourly Room Usage", "24-hour spatial utilization profile."),
-        ("Activity Distribution", "Walking, sitting, standing, and gathering ratios."),
-    ]
-    f_cols = st.columns(2, gap="medium")
-    for idx, (f_title, f_desc) in enumerate(future_items):
-        with f_cols[idx % 2]:
-            components.render_empty_state(
-                title=f_title,
-                description=f"{f_desc} Currently unavailable — AI integration pending.",
-                badge="Phase 3 Reserved",
-            )
-            if idx < 2:
-                st.markdown('<div style="height: 12px;"></div>', unsafe_allow_html=True)
+    st.subheader("Occupancy over time")
+    if selected_video_id:
+        summary = data_manager.load_processing_summary_json(selected_video_id) or {}
+        if summary.get("vision"):
+            sessions.analytics(summary)
+        else:
+            st.info("Run AI analysis in People Detection for this clip.")
+    else:
+        st.caption("Select one video above to view its occupancy timeline.")

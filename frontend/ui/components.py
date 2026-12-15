@@ -28,6 +28,20 @@ def esc(value: Any) -> str:
     return html.escape(str(value if value is not None else ""))
 
 
+def _metric_value(card):
+    """Interpolate from the last displayed integer without inventing a baseline."""
+    value = str(card.get("value", "0"))
+    if not value.isascii() or not value.isdecimal() or len(value)>8:
+        return esc(value)
+    key = "previous_metric_"+str(card["label"])
+    previous = st.session_state.get(key,value)
+    st.session_state[key] = value
+    if previous==value:
+        return esc(value)
+    return (f'<span class="vp-transition-value" style="--vp-old:{int(previous)};--vp-new:{int(value)}" '
+            f'aria-label="{int(value)}"><span>{int(value)}</span></span>')
+
+
 def render_kpi_grid(cards: list[dict[str, Any]], columns: int = 6) -> None:
     """Render equal-height KPI cards in a responsive CSS Grid."""
     grid_cls = {6: "vp-kpi-grid-6", 4: "vp-kpi-grid-4", 3: "vp-kpi-grid-3"}.get(columns, "vp-kpi-grid-4")
@@ -45,7 +59,7 @@ def render_kpi_grid(cards: list[dict[str, Any]], columns: int = 6) -> None:
             f'<span class="vp-kpi-label">{esc(card.get("label", ""))}</span>'
             f'<span class="vp-kpi-icon">{icon_svg}</span>'
             f'</div>'
-            f'<div class="{val_cls}">{esc(card.get("value", "0"))}</div>'
+            f'<div class="{val_cls}">{_metric_value(card)}</div>'
             f'<div class="vp-kpi-caption">{esc(card.get("subtitle", ""))}</div>'
             f'</div>'
         )
@@ -61,7 +75,7 @@ def render_cctv_empty_viewport(
         f'<div class="vp-cctv-empty-16x9 vp-page-animate">'
         f'<div class="vp-cctv-cam-icon">{SVG_ICONS["camera_lg"]}</div>'
         f'<div style="font-family:var(--vp-font-heading);font-size:18px;font-weight:600;color:#F5F5F5;">{esc(title)}</div>'
-        f'<div style="font-size:13px;color:#A3A3A3;margin-top:6px;max-width:380px;">{esc(subtitle)}</div>'
+        f'<div style="font-size:13px;color:#a4b5cd;margin-top:6px;max-width:380px;">{esc(subtitle)}</div>'
         f'</div>',
         unsafe_allow_html=True,
     )
@@ -74,7 +88,7 @@ def render_processing_summary_card(last_run: dict[str, Any] | None) -> None:
         pill = "vp-pill-success" if status == "Completed" else "vp-pill-error"
         body = (
             f'<div style="font-size:14px;font-weight:600;color:#F5F5F5;">{esc(last_run.get("filename", ""))}</div>'
-            f'<div class="vp-mono" style="font-size:12px;color:#A3A3A3;margin-top:6px;">'
+            f'<div class="vp-mono" style="font-size:12px;color:#a4b5cd;margin-top:6px;">'
             f'Duration: {esc(last_run.get("processing_duration_sec", 0))}s  •  '
             f'Frames: {esc(last_run.get("frames_sampled", 0))}/{esc(last_run.get("frames_total", 0))}  •  '
             f'Codec: {esc(last_run.get("output_codec", "N/A"))}'
@@ -82,7 +96,7 @@ def render_processing_summary_card(last_run: dict[str, Any] | None) -> None:
         )
         badge = f'<span class="vp-pill {pill}">{esc(status)}</span>'
     else:
-        body = '<div style="font-size:13px;color:#A3A3A3;">No processing runs recorded yet. Upload and process footage to view summary metrics.</div>'
+        body = '<div style="font-size:13px;color:#a4b5cd;">No processing runs recorded yet. Upload and process footage to view summary metrics.</div>'
         badge = '<span class="vp-pill vp-pill-gold">Standby</span>'
 
     st.markdown(
@@ -97,7 +111,7 @@ def render_processing_summary_card(last_run: dict[str, Any] | None) -> None:
 def render_recent_activity_card(logs_df: pd.DataFrame) -> None:
     """Render self-contained Recent Activity vertical timeline card."""
     if logs_df.empty:
-        body = '<div style="font-size:13px;color:#A3A3A3;">No activity recorded yet. System events appear chronologically here.</div>'
+        body = '<div style="font-size:13px;color:#a4b5cd;">No activity recorded yet. System events appear chronologically here.</div>'
         count_label = "0 events"
     else:
         items: list[str] = []
@@ -106,8 +120,8 @@ def render_recent_activity_card(logs_df: pd.DataFrame) -> None:
                 f'<div class="vp-vtimeline-item">'
                 f'<span class="vp-vtimeline-dot"></span>'
                 f'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
-                f'<span style="font-size:12.5px;font-weight:600;color:#F2D477;">{esc(row.get("event_type", "Event"))}</span>'
-                f'<span class="vp-mono" style="font-size:11px;color:#737373;">{esc(str(row.get("timestamp", ""))[:19])}</span>'
+                f'<span style="font-size:12.5px;font-weight:600;color:#aba6ff;">{esc(row.get("event_type", "Event"))}</span>'
+                f'<span class="vp-mono" style="font-size:11px;color:#8b9cb6;">{esc(str(row.get("timestamp", ""))[:19])}</span>'
                 f'</div>'
                 f'<div style="font-size:12.5px;color:#F5F5F5;margin-top:2px;">{esc(row.get("message", ""))}</div>'
                 f'</div>'
@@ -118,7 +132,7 @@ def render_recent_activity_card(logs_df: pd.DataFrame) -> None:
     st.markdown(
         f'<div class="vp-card vp-page-animate">'
         f'<div class="vp-card-header"><span class="vp-card-title">Recent Activity</span>'
-        f'<span class="vp-mono" style="font-size:11px;color:#A3A3A3;">{esc(count_label)}</span></div>'
+        f'<span class="vp-mono" style="font-size:11px;color:#a4b5cd;">{esc(count_label)}</span></div>'
         f'{body}'
         f'</div>',
         unsafe_allow_html=True,
@@ -128,7 +142,7 @@ def render_recent_activity_card(logs_df: pd.DataFrame) -> None:
 def render_notifications_panel_card(notifications: list[dict[str, Any]], unread_count: int) -> None:
     """Render self-contained System Notifications card without split HTML tags."""
     if not notifications:
-        body = '<div style="font-size:13px;color:#A3A3A3;">All clear — upload, processing, and motion alerts appear here.</div>'
+        body = '<div style="font-size:13px;color:#a4b5cd;">All clear — upload, processing, and motion alerts appear here.</div>'
     else:
         rows: list[str] = []
         for item in notifications:
@@ -139,9 +153,9 @@ def render_notifications_panel_card(notifications: list[dict[str, Any]], unread_
                 f'<div class="vp-notif-row vp-notif-{level} vp-notif-animate">'
                 f'<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">'
                 f'<span style="font-size:12.5px;font-weight:600;color:#F5F5F5;">{esc(item.get("title", "Alert"))}</span>'
-                f'<span class="vp-mono" style="font-size:11px;color:#737373;">{esc(str(item.get("timestamp", ""))[:19])}</span>'
+                f'<span class="vp-mono" style="font-size:11px;color:#8b9cb6;">{esc(str(item.get("timestamp", ""))[:19])}</span>'
                 f'</div>'
-                f'<div style="font-size:12px;color:#A3A3A3;margin-top:2px;">{esc(item.get("message", ""))}</div>'
+                f'<div style="font-size:12px;color:#a4b5cd;margin-top:2px;">{esc(item.get("message", ""))}</div>'
                 f'</div>'
             )
         body = "".join(rows)
@@ -185,33 +199,17 @@ def render_notification_card(item: dict[str, Any]) -> None:
     unread_badge = (
         '<span class="vp-pill vp-pill-gold" style="padding:2px 8px;font-size:10.5px;">UNREAD</span>'
         if not item.get("read", False)
-        else '<span class="vp-pill" style="padding:2px 8px;font-size:10.5px;color:#737373;">READ</span>'
+        else '<span class="vp-pill" style="padding:2px 8px;font-size:10.5px;color:#8b9cb6;">READ</span>'
     )
     st.markdown(
         f'<div class="vp-notif-row vp-notif-{level} vp-notif-animate">'
         f'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
         f'<span style="font-size:13.5px;font-weight:600;color:#F5F5F5;">{esc(item.get("title", "Notification"))}</span>'
         f'<span style="display:flex;align-items:center;gap:8px;">{unread_badge}'
-        f'<span class="vp-mono" style="font-size:11.5px;color:#A3A3A3;">{esc(str(item.get("timestamp", ""))[:19])}</span></span>'
+        f'<span class="vp-mono" style="font-size:11.5px;color:#a4b5cd;">{esc(str(item.get("timestamp", ""))[:19])}</span></span>'
         f'</div>'
-        f'<div style="font-size:13px;color:#A3A3A3;margin-top:4px;">{esc(item.get("message", ""))}</div>'
-        f'<div class="vp-mono" style="font-size:11px;color:#737373;margin-top:4px;">Category: {esc(item.get("category", "System"))}</div>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-
-
-def render_chat_bubble(role: str, text: str) -> None:
-    """Render a complete, self-contained animated chat message bubble."""
-    is_user = role == "user"
-    cls = "vp-chat-msg vp-chat-user vp-chat-animate" if is_user else "vp-chat-msg vp-chat-animate"
-    label = "Operator" if is_user else "VisionPulse Telemetry"
-    color = "#F2D477" if is_user else "#D4AF37"
-    formatted = esc(text).replace("\n", "<br>")
-    st.markdown(
-        f'<div class="{cls}">'
-        f'<div class="vp-mono" style="font-size:11px;color:{color};margin-bottom:6px;">{label}</div>'
-        f'<div style="font-size:14px;color:#F5F5F5;line-height:1.55;">{formatted}</div>'
+        f'<div style="font-size:13px;color:#a4b5cd;margin-top:4px;">{esc(item.get("message", ""))}</div>'
+        f'<div class="vp-mono" style="font-size:11px;color:#8b9cb6;margin-top:4px;">Category: {esc(item.get("category", "System"))}</div>'
         f'</div>',
         unsafe_allow_html=True,
     )
@@ -228,29 +226,29 @@ def apply_visionpulse_plotly_theme(fig: go.Figure, title: str = "", height: int 
         if title
         else None,
         height=height,
-        paper_bgcolor="#151515",
-        plot_bgcolor="#101010",
+        paper_bgcolor="#101a2a",
+        plot_bgcolor="#0d1625",
         font=dict(family="Geist, sans-serif", color="#F5F5F5", size=12),
         margin=dict(l=40, r=16, t=42 if title else 18, b=34),
         legend=dict(
             bgcolor="rgba(16,16,16,0.85)",
-            bordercolor="#292929",
+            bordercolor="#263549",
             borderwidth=1,
-            font=dict(size=11, color="#A3A3A3"),
+            font=dict(size=11, color="#a4b5cd"),
         ),
         xaxis=dict(
-            gridcolor="#222222",
-            zerolinecolor="#292929",
-            tickfont=dict(family="Geist Mono, monospace", size=11, color="#A3A3A3"),
+            gridcolor="#1f2d40",
+            zerolinecolor="#263549",
+            tickfont=dict(family="Geist Mono, monospace", size=11, color="#a4b5cd"),
         ),
         yaxis=dict(
-            gridcolor="#222222",
-            zerolinecolor="#292929",
-            tickfont=dict(family="Geist Mono, monospace", size=11, color="#A3A3A3"),
+            gridcolor="#1f2d40",
+            zerolinecolor="#263549",
+            tickfont=dict(family="Geist Mono, monospace", size=11, color="#a4b5cd"),
         ),
         hoverlabel=dict(
-            bgcolor="#151515",
-            bordercolor="#D4AF37",
+            bgcolor="#101a2a",
+            bordercolor="#58e2cc",
             font=dict(family="Geist Mono, monospace", size=11, color="#F5F5F5"),
         ),
         transition=dict(duration=400, easing="cubic-in-out"),

@@ -20,3 +20,14 @@ def handle_upload(file, source: str) -> dict | None:
             st.toast(result["message"])
             st.rerun()
     return result
+
+
+def video_uploader(key: str, source: str) -> dict | None:
+    """Use the same file types and per-file limit at every entry point."""
+    file = st.file_uploader(
+        "Drag and drop CCTV footage or browse files",
+        type=["mp4", "avi", "mov", "mkv"],
+        max_upload_size=500,
+        key=key,
+    )
+    return handle_upload(file, source)

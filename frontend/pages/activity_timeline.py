@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from frontend.api import analytics, config_manager, data_manager, notification_manager
-from frontend import components, layout
+from frontend.ui import components, layout
 
 EVENT_TYPES = [
     "All",
@@ -92,7 +92,7 @@ def render() -> None:
 
         details_str = str(row.get("details", "") or "").strip()
         details_html = (
-            f'<div class="vp-mono" style="font-size:11.5px;color:#737373;margin-top:4px;">{components.esc(details_str)}</div>'
+            f'<div class="vp-mono" style="font-size:11.5px;color:#8b9cb6;margin-top:4px;">{components.esc(details_str)}</div>'
             if details_str and details_str != "nan"
             else ""
         )
@@ -103,9 +103,9 @@ def render() -> None:
             f'<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">'
             f'<div style="display:flex;align-items:center;gap:8px;">'
             f'<span class="vp-pill {badge_cls}" style="padding:2px 8px;font-size:11px;">{components.esc(ev_type)}</span>'
-            f'<span class="vp-mono" style="font-size:12px;color:#F2D477;">{components.esc(row.get("filename", "") or "System")}</span>'
+            f'<span class="vp-mono" style="font-size:12px;color:#aba6ff;">{components.esc(row.get("filename", "") or "System")}</span>'
             f'</div>'
-            f'<span class="vp-mono" style="font-size:11.5px;color:#A3A3A3;">{components.esc(row.get("timestamp", ""))}</span>'
+            f'<span class="vp-mono" style="font-size:11.5px;color:#a4b5cd;">{components.esc(row.get("timestamp", ""))}</span>'
             f'</div>'
             f'<div style="margin-top:6px;font-size:13.5px;color:#F5F5F5;">{components.esc(row.get("message", ""))}</div>'
             f'{details_html}'

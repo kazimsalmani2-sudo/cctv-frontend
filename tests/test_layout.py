@@ -1,6 +1,6 @@
 from pathlib import Path
 import app as vp_app
-from frontend import navigation
+from frontend.ui import navigation
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 def test_required_project_files_and_css_animations() -> None:
@@ -10,10 +10,11 @@ def test_required_project_files_and_css_animations() -> None:
         "requirements.txt",
         "README.md",
         ".streamlit/config.toml",
-        "reference/overview.html",
-        "frontend/layout.py",
-        "frontend/components.py",
-        "frontend/navigation.py",
+        "frontend/assets/intro/index.html",
+        "frontend/assets/studio.css",
+        "frontend/ui/layout.py",
+        "frontend/ui/components.py",
+        "frontend/ui/navigation.py",
         "frontend/assets/styles.css",
         "frontend/assets/animations.css",
         "frontend/assets/logo.svg",
@@ -36,7 +37,6 @@ def test_required_project_files_and_css_animations() -> None:
         "@keyframes vp-skeleton-shimmer",
         "@keyframes vp-notif-slide",
         "@keyframes vp-chat-enter",
-        "@keyframes vp-ambient-gold",
         "prefers-reduced-motion: reduce",
     ):
         assert token in anim_css

@@ -5,15 +5,17 @@ from __future__ import annotations
 import streamlit as st
 
 from frontend.api import config_manager, data_manager, notification_manager
-from frontend import layout
+from frontend.ui import layout
+from frontend.features import analysis
 
 
 def render() -> None:
     """Render the organized Application Settings page."""
+    storage = analysis.call("storage")
     layout.render_page_header(
         title="Settings",
         subtitle="Manage appearance, OpenCV processing parameters, motion sensitivity, notifications, and local storage.",
-        status_label="Persisted in settings.json",
+        status_label=f"Storage · {storage}",
         status_type="gold",
     )
 
@@ -23,7 +25,7 @@ def render() -> None:
         st.markdown('<div class="vp-section-title">Appearance</div>', unsafe_allow_html=True)
         v1, v2 = st.columns(2, vertical_alignment="center")
         with v1:
-            theme_opts = ["Obsidian Gold", "Champagne Gold", "High-Contrast Amber"]
+            theme_opts = ["Aurora", "Neon Lime", "Obsidian Gold", "Champagne Gold", "High-Contrast Amber"]
             theme_idx = theme_opts.index(current["theme_accent"]) if current.get("theme_accent") in theme_opts else 0
             theme_accent = st.selectbox("Theme Accent Profile", theme_opts, index=theme_idx)
         with v2:
@@ -101,10 +103,12 @@ def render() -> None:
         with n5:
             alert_on_export = st.checkbox("Export Alerts", value=bool(current.get("alert_on_export", True)))
 
+        vision = analysis.controls()
         submitted = st.form_submit_button("Save Settings", icon=":material/save:", type="primary", use_container_width=True)
         if submitted:
             updated = config_manager.save_settings(
                 {
+                    "vision": vision,
                     "theme_accent": theme_accent,
                     "reduced_motion": reduced_motion,
                     "frame_sampling_rate": frame_sampling_rate,
@@ -123,7 +127,7 @@ def render() -> None:
                     "alert_on_export": alert_on_export,
                 }
             )
-            st.success(f"Settings saved to `settings.json` ({updated['updated_at']}).")
+            st.success(f"Settings saved to {storage} ({updated['updated_at']}).")
             st.rerun()
 
     st.markdown('<div class="vp-section-title" style="margin-top:16px;">Storage & Maintenance</div>', unsafe_allow_html=True)

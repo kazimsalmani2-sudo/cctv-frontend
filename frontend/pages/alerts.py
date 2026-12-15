@@ -5,7 +5,8 @@ from __future__ import annotations
 import streamlit as st
 
 from frontend.api import notification_manager
-from frontend import components, layout
+from frontend.ui import components, layout
+from frontend.features import sessions
 
 
 def render() -> None:
@@ -18,6 +19,8 @@ def render() -> None:
         status_type="warning" if unread > 0 else "success",
     )
 
+    sessions.review()
+    st.subheader("Notifications")
     f1, f2, f3 = st.columns([1, 1.3, 0.9], vertical_alignment="bottom")
     with f1:
         level_filter = st.selectbox("Severity Level", ["All", "Success", "Info", "Warning", "Error"], key="alert_lvl_filter")

@@ -6,9 +6,10 @@ from pathlib import Path
 
 import streamlit as st
 
-from frontend.api import config_manager, data_manager, media, video_processor
-from frontend.uploads import handle_upload
-from frontend import components, layout
+from frontend.api import config_manager, data_manager, local_url
+from frontend.features import analysis, sessions
+from frontend.features.uploads import video_uploader
+from frontend.ui import components, layout
 
 
 def render() -> None:
@@ -26,14 +27,7 @@ def render() -> None:
     with up_col:
         with st.container(border=True, key="vp_upload_card"):
             st.markdown('<div class="vp-section-title" style="margin-bottom:8px;">Upload Footage</div>', unsafe_allow_html=True)
-            uploaded = st.file_uploader(
-                "Drag and drop CCTV video or browse files",
-                type=["mp4", "avi", "mov", "mkv"],
-                help="Supported formats: MP4, AVI, MOV, MKV • Max file size: 500 MB",
-                key="cctv_video_uploader",
-            )
-            st.caption("Supported: `MP4`, `AVI`, `MOV`, `MKV`  •  Limit: `500 MB`")
-            last_status = handle_upload(uploaded, "monitoring")
+            last_status = video_uploader("cctv_video_uploader", "monitoring")
             if isinstance(last_status, dict):
                 pill = "vp-pill-success" if last_status.get("ok") else "vp-pill-error"
                 st.markdown(
@@ -82,6 +76,10 @@ def render() -> None:
                 return
 
             settings = config_manager.load_settings()
+            vision = st.toggle(
+                "Include AI analysis", key=f"vision_{video_id}",
+                help="Run YOLO, ByteTrack and pose analysis. Completed runs are saved in analysis history.",
+            )
             act1, act2, act3 = st.columns([1.3, 1.2, 0.85], gap="small", vertical_alignment="center")
             with act1:
                 process_clicked = st.button(
@@ -93,18 +91,10 @@ def render() -> None:
                 )
             with act2:
                 proc_path = Path(str(video.get("processed_path", "")))
-                processed_clip = media(video, "processed")
+                processed_clip = local_url(video_id, "processed")
                 if processed_clip:
-                    mime = "video/webm" if proc_path.suffix.lower() == ".webm" else "video/mp4"
-                    st.download_button(
-                        label=f"Download ({proc_path.suffix.upper().lstrip('.')})",
-                        data=processed_clip,
-                        file_name=f"visionpulse_{Path(video['original_filename']).stem}{proc_path.suffix}",
-                        mime=mime,
-                        icon=":material/download:",
-                        use_container_width=True,
-                        key=f"dl_proc_{video_id}",
-                    )
+                    st.link_button("Download",local_url(video_id,"processed",True),
+                                   icon=":material/download:",use_container_width=True)
                 else:
                     st.button(
                         "Download Output",
@@ -125,12 +115,12 @@ def render() -> None:
                     st.rerun()
 
             st.markdown(
-                f'<div style="margin-top:10px;padding-top:10px;border-top:1px solid #292929;">'
+                f'<div style="margin-top:10px;padding-top:10px;border-top:1px solid #263549;">'
                 f'<div style="display:flex;justify-content:space-between;align-items:center;">'
                 f'<span style="font-size:14px;font-weight:600;color:#F5F5F5;">{components.esc(video.get("original_filename", ""))}</span>'
                 f'<span class="vp-pill vp-pill-gold">{components.esc(video.get("status", "Uploaded"))}</span>'
                 f'</div>'
-                f'<div class="vp-mono" style="font-size:12px;color:#A3A3A3;margin-top:4px;">'
+                f'<div class="vp-mono" style="font-size:12px;color:#a4b5cd;margin-top:4px;">'
                 f'ID: {components.esc(video_id)} • Codec: {components.esc(video.get("codec", "N/A"))} • '
                 f'Uploaded: {components.esc(str(video.get("uploaded_at", ""))[:19])}'
                 f'</div>'
@@ -153,22 +143,11 @@ def render() -> None:
     )
 
     if process_clicked:
-        progress_bar = st.progress(0.0, text="Initializing OpenCV video pipeline...")
-        status_box = st.empty()
-        status_box.info(
-            f"Running {settings['motion_algorithm']} • Sample 1/{settings['frame_sampling_rate']} • {settings['processing_resolution']}"
-        )
+        analysis.start(video_id,vision)
 
-        def _on_progress(pct: float, curr: int, total: int, text: str) -> None:
-            progress_bar.progress(max(0.0, min(1.0, pct)), text=text)
-
-        result = video_processor.process_video(video_id, progress_callback=_on_progress)
-        if result.get("ok"):
-            status_box.success(result["message"])
-            st.rerun()
-        else:
-            progress_bar.progress(0.0, text="Processing failed")
-            status_box.error(f"Processing failed: {result.get('message', 'Unknown error')}")
+    with st.expander("Analysis settings"):
+        st.caption("Change parameters on the Settings page before starting a run.")
+        st.json(settings.get("vision") or analysis.call("models.status")["settings"])
 
     c_mode, c_seek = st.columns([1.2, 1.8], vertical_alignment="center")
     with c_mode:
@@ -189,15 +168,15 @@ def render() -> None:
             else 0
         )
 
-    orig_path = Path(str(video.get("file_path", "")))
     autoplay = bool(settings.get("autoplay_preview", False))
 
     def _render_original() -> None:
         st.markdown('<div class="vp-section-title">Original Stream</div>', unsafe_allow_html=True)
-        if (clip := media(video, "original")):
+        st.caption("Original preview is unmasked. Face blur applies only to AI output and evidence.")
+        if (clip := local_url(video_id, "original")):
             st.video(clip, start_time=seek_sec, autoplay=autoplay)
-            if orig_path.suffix.lower() in (".avi", ".mkv"):
-                st.caption("AVI/MKV browser playback depends on client codecs; processed WebM plays natively.")
+            if not processed_clip and str(video.get("codec","")).lower() not in {"avc1","h264","vp80","vp90"}:
+                st.caption("If this codec does not play, run Process Video to create a local WebM preview.")
         else:
             components.render_cctv_empty_viewport("Original file missing", "Re-upload footage to preview.")
 
@@ -229,3 +208,5 @@ def render() -> None:
         _render_original()
     else:
         _render_processed()
+
+    sessions.archive(video_id)

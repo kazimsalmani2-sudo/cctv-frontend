@@ -103,17 +103,6 @@
   }
 }
 
-@keyframes vp-ambient-gold {
-  0%, 100% {
-    opacity: 0.45;
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    opacity: 0.75;
-    transform: translate3d(-12px, 10px, 0);
-  }
-}
-
 .vp-page-animate {
   animation: vp-page-enter 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -156,29 +145,12 @@
   animation: vp-notif-slide 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.vp-chat-animate {
-  animation: vp-chat-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 .vp-skeleton {
   height: 14px;
   border-radius: 6px;
   background: linear-gradient(90deg, #151515 25%, #231F16 50%, #151515 75%);
   background-size: 200% 100%;
   animation: vp-skeleton-shimmer 1.4s ease-in-out infinite;
-}
-
-.vp-ambient-accent {
-  position: fixed;
-  top: -140px;
-  right: -140px;
-  width: 420px;
-  height: 420px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.07) 0%, rgba(8, 8, 8, 0) 70%);
-  pointer-events: none;
-  z-index: 0;
-  animation: vp-ambient-gold 14s ease-in-out infinite;
 }
 
 [data-testid="stProgress"] > div > div > div > div {
@@ -194,4 +166,37 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .st-key-vp_job, [data-testid="stPlotlyChart"], [data-testid="stExpanderDetails"] {
+    animation: vp-card-enter 260ms ease-out both;
+  }
+  [data-testid="stMetricValue"] {
+    animation: vp-num-rise 280ms ease-out both;
+    font-variant-numeric: tabular-nums;
+  }
+  .st-key-vp_job [role="progressbar"] > div {
+    transition: width 380ms ease;
+  }
+}
+
+@property --vp-count {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: false;
+}
+@keyframes vp-count {
+  from { --vp-count: var(--vp-old); }
+  to { --vp-count: var(--vp-new); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vp-transition-value {
+    --vp-count: var(--vp-new);
+    counter-reset: vp-counter var(--vp-count);
+    animation: vp-count 340ms ease-out both;
+    font-variant-numeric: tabular-nums;
+  }
+  .vp-transition-value > span { display: none; }
+  .vp-transition-value::after { content: counter(vp-counter); }
 }
