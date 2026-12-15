@@ -33,6 +33,13 @@ def inject_theme_assets() -> None:
             "*, *::before, *::after { animation: none !important; transition: none !important; }"
         )
 
+    theme_path = ASSETS_DIR / "theme.css"
+
+    if theme_path.is_file():
+         css_parts.append(
+        theme_path.read_text(encoding="utf-8")
+    )
+    
     st.markdown(f"<style>{''.join(css_parts)}</style>", unsafe_allow_html=True)
     if not settings.get("reduced_motion", False):
         st.markdown('<div class="vp-ambient-accent"></div>', unsafe_allow_html=True)

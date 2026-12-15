@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import streamlit as st
-
+from frontend.intro import show_intro
 from frontend.api import check_connection
 from frontend import layout
 from frontend.pages import (
@@ -43,6 +43,8 @@ def main() -> None:
         layout="wide",
         initial_sidebar_state="expanded",
     )
+    if show_intro():
+        return
 
     try:
         check_connection()
