@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from frontend.auth import require_login, profile_page, logout
 import streamlit as st
 from frontend.intro import show_intro
 from frontend.api import check_connection
@@ -45,6 +46,30 @@ def main() -> None:
         layout="wide",
         initial_sidebar_state="expanded",
     )
+    
+    require_login()
+    
+    with st.sidebar:
+        user = st.session_state["vp_user"]
+
+        st.caption("SIGNED IN AS")
+        st.write(user["name"])
+
+        if st.button(
+            "My profile",
+            use_container_width=True,
+            key="open_operator_profile"
+        ):
+            st.session_state["vp_profile_open"] = True
+            st.rerun()
+
+        if st.button(
+            "Log out",
+            use_container_width=True,
+            key="operator_logout"
+        ):
+            logout()
+            
     if show_intro():
         return
 
