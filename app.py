@@ -81,6 +81,9 @@ def main() -> None:
             st.rerun()
         st.stop()
     layout.inject_theme_assets()
+    if st.session_state.get("vp_profile_open"):
+        profile_page()
+        return
     active_page = layout.render_sidebar()
     layout.render_top_bar(active_page)
 

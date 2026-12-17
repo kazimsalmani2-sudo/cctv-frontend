@@ -8,6 +8,8 @@ The Streamlit dashboard uses the local [VisionPulse backend](https://github.com/
 
 ## Run from this repository in PowerShell
 
+On first launch create a local operator with a password of at least 12 characters. The dashboard stores a salted password hash in the ignored file `data/operator.json`. This login protects the Streamlit UI only. Keep both services on loopback.
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
