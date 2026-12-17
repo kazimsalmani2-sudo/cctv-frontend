@@ -42,64 +42,88 @@ def inject_theme_assets() -> None:
 
 
 
+def check_auth() -> bool:
+    """Check if user is authenticated via session state."""
+    return st.session_state.get("vp_user", {}).get("authenticated", False)
+
+
 def render_sidebar() -> str:
     """Render the 240px collapsible VisionPulse sidebar with 11 pages and backend status."""
+    # Check if user is authenticated
+    is_auth = st.session_state.get("vp_user", {}).get("authenticated", False)
     current_page = navigation.init_navigation_state()
     unread_count = notification_manager.get_unread_count()
     logo_path = ASSETS_DIR / "logo.svg"
     logo_svg = logo_path.read_text(encoding="utf-8") if logo_path.is_file() else ""
 
     with st.sidebar:
-        st.markdown(
-            f'<div class="vp-brand-card">'
-            f'<div class="vp-brand-logo">{logo_svg}</div>'
-            f'<div>'
-            f'<div class="vp-brand-title">VisionPulse</div>'
-            f'<div class="vp-brand-tagline">VISION STUDIO</div>'
-            f'</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
-
-        last_group = ""
-        for page in navigation.PAGES:
-            name = page["name"]
-            group = page["group"]
-            if group != last_group:
-                st.markdown(
-                    f'<div class="vp-nav-category">{components.esc(group)}</div>',
-                    unsafe_allow_html=True,
-                )
-                last_group = group
-
-            label = name
-            if name == "Alerts & Notifications" and unread_count > 0:
-                label = f"Alerts ({unread_count})"
-
-            btn_type = "primary" if name == current_page else "secondary"
-            if st.button(
-                label,
-                key=f"nav_{name}",
-                type=btn_type,
-                icon=page["icon"],
-                use_container_width=True,
-            ):
-                navigation.set_page(name)
+        # Brand area — show differently based on auth status
+        if is_auth:
+            st.markdown(
+                f'<div class="vp-brand-card">'
+                f'<div class="vp-brand-logo">{logo_svg}</div>'
+                f'<div>'
+                f'<div class="vp-brand-title">VisionPulse</div>'
+                f'<div class="vp-brand-tagline">VISION STUDIO</div>'
+                f'</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                "<div style='padding: 40px 20px; text-align: center;'>"
+                "<h2 style='color: #F5F5F5; margin-bottom: 16px;'>VisionPulse</h2>"
+                "<p style='color: #6a7a8c; font-size: 14px; margin-bottom: 24px;'>"
+                "Please log in to access the dashboard"
+                "</p>"
+                "</div>",
+                unsafe_allow_html=True,
+            )
+            if st.button("Go to Login", type="primary", use_container_width=True):
+                # Set flag to show login page on next render
+                st.session_state["vp_force_login"] = True
                 st.rerun()
 
-        st.markdown(
-            '<div class="vp-sidebar-footer">'
-            '<div class="vp-sidebar-status-line">'
-            '<span class="vp-status-dot"></span>'
-            '<span>Local processing</span>'
-            '</div>'
-            '<div class="vp-sidebar-status-line" style="margin-top:4px;">'
-            '<span class="vp-status-dot-gold"></span>'
-            '<span>YOLO · ByteTrack</span>'
-            '</div>'
-            '</div>',
-            unsafe_allow_html=True,
-        )
+        if is_auth:
+            last_group = ""
+            for page in navigation.PAGES:
+                name = page["name"]
+                group = page["group"]
+                if group != last_group:
+                    st.markdown(
+                        f'<div class="vp-nav-category">{components.esc(group)}</div>',
+                        unsafe_allow_html=True,
+                    )
+                    last_group = group
+
+                label = name
+                if name == "Alerts & Notifications" and unread_count > 0:
+                    label = f"Alerts ({unread_count})"
+
+                btn_type = "primary" if name == current_page else "secondary"
+                if st.button(
+                    label,
+                    key=f"nav_{name}",
+                    type=btn_type,
+                    icon=page["icon"],
+                    use_container_width=True,
+                ):
+                    navigation.set_page(name)
+                    st.rerun()
+
+            st.markdown(
+                '<div class="vp-sidebar-footer">'
+                '<div class="vp-sidebar-status-line">'
+                '<span class="vp-status-dot"></span>'
+                '<span>Local processing</span>'
+                '</div>'
+                '<div class="vp-sidebar-status-line" style="margin-top:4px;">'
+                '<span class="vp-status-dot-gold"></span>'
+                '<span>YOLO · ByteTrack</span>'
+                '</div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
 
     return navigation.init_navigation_state()
 
@@ -160,20 +184,41 @@ def render_top_bar(current_page: str) -> None:
                 st.rerun()
 
         with c_prof:
+            # Check if user is authenticated via session state
+            is_auth = st.session_state.get("vp_user", {}).get("authenticated", False)
             with st.popover("", icon=":material/account_circle:", use_container_width=True):
-                settings = config_manager.load_settings()
-                st.markdown("**Operator Console**")
-                st.caption(f"Theme: `{settings.get('theme_accent', 'Obsidian Gold')}`")
-                st.caption(f"Sampling: `1/{settings.get('frame_sampling_rate', 2)}` frames")
-                st.caption(f"Resolution: `{settings.get('processing_resolution', '720p')}`")
-                if st.button(
-                    "Open Settings",
-                    icon=":material/settings:",
-                    key="topbar_open_settings",
-                    use_container_width=True,
-                ):
-                    navigation.set_page("Settings")
-                    st.rerun()
+                if is_auth:
+                    settings = config_manager.load_settings()
+                    st.markdown("**Operator Console**")
+                    st.caption(f"Theme: `{settings.get('theme_accent', 'Obsidian Gold')}`")
+                    st.caption(f"Sampling: `1/{settings.get('frame_sampling_rate', 2)}` frames")
+                    st.caption(f"Resolution: `{settings.get('processing_resolution', '720p')}`")
+                    if st.button(
+                        "Open Settings",
+                        icon=":material/settings:",
+                        key="topbar_open_settings",
+                        use_container_width=True,
+                    ):
+                        navigation.set_page("Settings")
+                        st.rerun()
+                    # Logout button for authenticated users
+                    if st.button(
+                        "Log out",
+                        icon=":material/logout:",
+                        key="topbar_logout",
+                        use_container_width=True,
+                    ):
+                        # Clear the vp_user session state
+                        if "vp_user" in st.session_state:
+                            del st.session_state["vp_user"]
+                        st.session_state["vp_intro_complete"] = True  # Ensure intro doesn't reappear
+                        st.rerun()
+                else:
+                    # Prompt to log in when not authenticated
+                    st.markdown(
+                        "<div style='font-size:12px;color:#6a7a8c;'>Log in to access the dashboard</div>",
+                        unsafe_allow_html=True,
+                    )
 
         if query and query.strip():
             q_low = query.strip().lower()
