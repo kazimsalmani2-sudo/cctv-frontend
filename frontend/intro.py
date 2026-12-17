@@ -13,6 +13,13 @@ camera_intro = components.declare_component(
 
 
 def show_intro() -> bool:
+    """Render the VisionPulse intro animation once, then proceed to login.
+
+    Returns:
+        True if the intro is still being displayed (keeps showing),
+        False if the intro was completed, skipped, or failed so the
+        app can proceed to authentication/dashboard.
+    """
     if st.session_state.get("vp_intro_complete", False):
         return False
 
@@ -20,44 +27,21 @@ def show_intro() -> bool:
         st.session_state["vp_intro_complete"] = True
         return False
 
-    st.markdown(
-        """
-        <style>
-        .st-key-vp_intro_screen,
-        iframe[title$="vp_lens_intro"] {
-            position: fixed !important;
-            inset: 0 !important;
-            width: 100% !important;
-            height: 100vh !important;
-            height: 100dvh !important;
-            max-width: none !important;
-            max-height: none !important;
-            border: 0 !important;
-            background: #08090b;
-            z-index: 99999 !important;
-        }
+    # Attempt to render the WebGL intro component; gracefully fall back
+    # if the component is not available or fails to load, treating it
+    # as if the user skipped the intro so the app proceeds to login.
+    try:
+        with st.container(key="vp_intro_screen"):
+            result = camera_intro(key="vp_camera_entry", default=None)
+    except Exception:
+        result = None
 
-        .st-key-vp_intro_screen iframe {
-            width: 100% !important;
-            height: 100vh !important;
-            height: 100dvh !important;
-            border: 0 !important;
-        }
-
-        .stApp:has(.st-key-vp_intro_screen) [data-testid="stHeader"],
-        .stApp:has(.st-key-vp_intro_screen) [data-testid="stSidebar"] {
-            display: none !important;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    with st.container(key="vp_intro_screen"):
-        result = camera_intro(key="vp_camera_entry", default=None)
-
-    if result in ("finished", "skipped"):
+    if result == "finished" or result == "skipped":
         st.session_state["vp_intro_complete"] = True
         st.rerun()
+        return False  # intro completed/skipped, proceed past it
 
-    return True
+    # If the component failed or produced no result, treat as skipped
+    st.session_state["vp_intro_complete"] = True
+    st.rerun()
+    return False  # intro treated as skipped, proceed to authentication

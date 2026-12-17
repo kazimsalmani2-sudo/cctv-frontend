@@ -21,6 +21,19 @@ def start(video_id, vision):
         st.rerun()
 
 
+def _format_eta(eta_seconds: float | None) -> str:
+    if eta_seconds is None:
+        return "Calculating ETA..."
+    secs = max(0, int(round(float(eta_seconds))))
+    mins, rem = divmod(secs, 60)
+    if mins >= 60:
+        hrs, mins = divmod(mins, 60)
+        return f"ETA ~{hrs}h {mins}m"
+    if mins > 0:
+        return f"ETA ~{mins}m {rem:02d}s"
+    return f"ETA ~{rem}s"
+
+
 def panel():
     watching = st.session_state.get("watch_job", False)
 
@@ -47,13 +60,18 @@ def panel():
             return
         with st.container(border=True,key="vp_job"):
             frames,total = job["frames"],job["total"]
-            st.markdown(f"**{state}** · {job['video_id']} · {frames:,} / {total or '—'} frames · "
-                        f"{job['seconds']:.1f} s · {job['fps']:.1f} FPS")
+            eta_label = _format_eta(job.get("eta_seconds"))
+            elapsed_val = float(job.get("elapsed_seconds") or 0.0)
+            pct = float(job.get("progress") if job.get("progress") is not None else min(.99, frames / max(total, 1)))
+            st.markdown(
+                f"**{state}** · {job['video_id']} · {frames:,} / {total or '—'} frames · "
+                f"{elapsed_val:.1f} s elapsed · {job['fps']:.1f} FPS · **{eta_label}**"
+            )
             if state == "Running":
                 st.markdown('<span class="vp-status-dot"></span> Analysis in progress',unsafe_allow_html=True)
             if state == "Starting":
                 st.markdown('<div class="vp-skeleton"></div>',unsafe_allow_html=True)
-            st.progress(min(.99,frames/max(total,1)),text=job["message"])
+            st.progress(min(.99, max(0.0, pct)), text=f"{int(round(pct * 100))}% · {job['message']}")
             actions = {"Running":["Pause","Stop"],"Starting":["Pause","Stop"],
                        "Paused":["Resume","Stop"],"Pausing":["Resume","Stop"],
                        "Saving":[],"Stopping":[]}.get(state,["Reset"])
@@ -82,7 +100,7 @@ def controls():
     for title, fields in info["schema"].items():
         with st.expander(title):
             if title == "Inference":
-                st.caption("Empty classes includes all supported categories. Pose frequency counts sampled frames.")
+                st.caption("Empty classes includes all supported categories. Pose is disabled by default for faster CPU performance; enable only when skeleton posture is needed.")
             if title.startswith("Doorway"):
                 st.caption("One two-way line. Set ROI edges and line as percentages of the frame. Increasing means right or down. Calibrate before using counts.")
             if title.startswith("Overlays"):

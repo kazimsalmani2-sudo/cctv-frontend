@@ -104,6 +104,12 @@ def local_url(identifier,kind,download=False):
     return f"http://127.0.0.1:{port}{path}" if path else None
 
 
+def live_url(kind, snapshot=False):
+    path = call("camera.ticket", kind, snapshot)
+    port = int(os.getenv("VISIONPULSE_PORT", "8765"))
+    return f"http://127.0.0.1:{port}{path}" if path else None
+
+
 def media(video, kind):
     with post("media", json=[[video["video_id"], kind], {}]) as response:
         if response.status_code == 404:
@@ -163,4 +169,11 @@ report_generator = SimpleNamespace(
 
 video_processor = SimpleNamespace(
     process_video=partial(call, "video_processor.process_video"),
+)
+
+camera = SimpleNamespace(
+    list_cameras=partial(call, "camera.list"),
+    connect=partial(call, "camera.connect"),
+    disconnect=partial(call, "camera.disconnect"),
+    status=partial(call, "camera.status"),
 )

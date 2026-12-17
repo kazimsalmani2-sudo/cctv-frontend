@@ -9,6 +9,7 @@ import streamlit as st
 from frontend.api import config_manager, data_manager, local_url
 from frontend.features import analysis, sessions
 from frontend.features.uploads import video_uploader
+from frontend.features.usb_camera_ui import render_usb_mobile_camera
 from frontend.ui import components, layout
 
 
@@ -16,10 +17,20 @@ def render() -> None:
     """Render the CCTV Monitoring workspace."""
     layout.render_page_header(
         title="CCTV Monitoring",
-        subtitle="Upload surveillance footage, validate streams, run OpenCV motion analysis, and export outputs.",
+        subtitle="Upload surveillance footage or connect a USB mobile camera via OBS Virtual Camera for live YOLO + ByteTrack monitoring.",
         status_label="Local Storage Only",
         status_type="gold",
     )
+
+    input_source = st.radio(
+        "Camera Input Source",
+        ["Uploaded Video", "USB Mobile Camera"],
+        horizontal=True,
+        key="cctv_input_source",
+    )
+    if input_source == "USB Mobile Camera":
+        render_usb_mobile_camera()
+        return
 
     videos_df = data_manager.list_videos()
 
@@ -76,9 +87,14 @@ def render() -> None:
                 return
 
             settings = config_manager.load_settings()
+            pose_enabled = bool((settings.get("vision") or {}).get("pose", False))
             vision = st.toggle(
                 "Include AI analysis", key=f"vision_{video_id}",
-                help="Run YOLO, ByteTrack and pose analysis. Completed runs are saved in analysis history.",
+                help=(
+                    "Run YOLO11 + ByteTrack"
+                    + (" + Pose" if pose_enabled else " (Pose disabled by default for low-resource CPUs; toggle in Settings)")
+                    + ". Completed runs are saved in analysis history."
+                ),
             )
             act1, act2, act3 = st.columns([1.3, 1.2, 0.85], gap="small", vertical_alignment="center")
             with act1:

@@ -37,17 +37,34 @@ def render() -> None:
         st.markdown('<div class="vp-section-title" style="margin-top:12px;">Video Processing</div>', unsafe_allow_html=True)
         p1, p2, p3 = st.columns(3)
         with p1:
+            processing_fps = st.slider(
+                "Processing FPS (10 recommended for CPU)",
+                min_value=1,
+                max_value=30,
+                value=int(current.get("processing_fps", 10)),
+            )
+        with p2:
             frame_sampling_rate = st.slider(
-                "Frame Sampling Rate (1 in N frames)",
+                "Frame Sampling Rate (1 in N kept frames)",
                 min_value=1,
                 max_value=15,
                 value=int(current.get("frame_sampling_rate", 2)),
             )
-        with p2:
-            res_opts = list(config_manager.resolutions())
-            res_idx = res_opts.index(current["processing_resolution"]) if current.get("processing_resolution") in res_opts else 1
-            processing_resolution = st.selectbox("Processing Resolution", res_opts, index=res_idx)
         with p3:
+            max_frame_width = st.number_input(
+                "Max Frame Width (px)",
+                min_value=320,
+                max_value=1920,
+                step=16,
+                value=int(current.get("max_frame_width", 854)),
+            )
+
+        p4, p5 = st.columns(2)
+        with p4:
+            res_opts = list(config_manager.resolutions())
+            res_idx = res_opts.index(current["processing_resolution"]) if current.get("processing_resolution") in res_opts else 0
+            processing_resolution = st.selectbox("Processing Resolution", res_opts, index=res_idx)
+        with p5:
             prev_opts = ["Side-by-Side", "Original", "Processed"]
             prev_idx = prev_opts.index(current["preview_default_mode"]) if current.get("preview_default_mode") in prev_opts else 0
             preview_default_mode = st.selectbox("Default Preview Mode", prev_opts, index=prev_idx)
@@ -111,6 +128,8 @@ def render() -> None:
                     "vision": vision,
                     "theme_accent": theme_accent,
                     "reduced_motion": reduced_motion,
+                    "processing_fps": processing_fps,
+                    "max_frame_width": int(max_frame_width),
                     "frame_sampling_rate": frame_sampling_rate,
                     "motion_sensitivity": motion_sensitivity,
                     "min_contour_area": min_contour_area,
